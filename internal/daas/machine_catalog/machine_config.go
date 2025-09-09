@@ -48,6 +48,7 @@ type AzureMachineConfigModel struct {
 	DiskEncryptionSet        types.Object `tfsdk:"disk_encryption_set"`
 	EnrollInIntune           types.Bool   `tfsdk:"enroll_in_intune"`
 	SecondaryVmSizes         types.List   `tfsdk:"secondary_vm_sizes"` // List[SecondaryVmSizeModel]
+	PageFile                 types.Object `tfsdk:"page_file"`          // AzurePageFileModel
 }
 
 func (AzureMachineConfigModel) GetSchema() schema.SingleNestedAttribute {
@@ -154,6 +155,7 @@ func (AzureMachineConfigModel) GetSchema() schema.SingleNestedAttribute {
 					listvalidator.SizeAtMost(10),
 				},
 			},
+			"page_file": AzurePageFileModel{}.GetSchema(),
 		},
 	}
 }
@@ -923,6 +925,57 @@ func (AzureWritebackCacheModel) GetAttributes() map[string]schema.Attribute {
 	return AzureWritebackCacheModel{}.GetSchema().Attributes
 }
 
+type AzurePageFileModel struct {
+	InitialSizeMB    types.Int64  `tfsdk:"initial_size_mb"`
+	MaximumSizeMB    types.Int64  `tfsdk:"maximum_size_mb"`
+	Location         types.String `tfsdk:"location"`
+	AutomaticManaged types.Bool   `tfsdk:"automatic_managed"`
+}
+
+func (AzurePageFileModel) GetSchema() schema.SingleNestedAttribute {
+	return schema.SingleNestedAttribute{
+		Description: "Page file configuration for Azure VMs. Configure virtual memory settings for the provisioned machines.",
+		Optional:    true,
+		PlanModifiers: []planmodifier.Object{
+			objectplanmodifier.RequiresReplace(),
+		},
+		Attributes: map[string]schema.Attribute{
+			"initial_size_mb": schema.Int64Attribute{
+				Description: "Initial size of the page file in MB. If not specified, system will use automatic sizing.",
+				Optional:    true,
+				Validators: []validator.Int64{
+					int64validator.AtLeast(16),
+					int64validator.AtMost(32768),
+				},
+			},
+			"maximum_size_mb": schema.Int64Attribute{
+				Description: "Maximum size of the page file in MB. Must be greater than or equal to initial_size_mb.",
+				Optional:    true,
+				Validators: []validator.Int64{
+					int64validator.AtLeast(16),
+					int64validator.AtMost(32768),
+				},
+			},
+			"location": schema.StringAttribute{
+				Description: "Drive letter or path where the page file should be located (e.g., 'C:', 'D:', or 'C:\\pagefile.sys'). Defaults to system drive if not specified.",
+				Optional:    true,
+				Validators: []validator.String{
+					stringvalidator.LengthAtLeast(1),
+					stringvalidator.LengthAtMost(260),
+				},
+			},
+			"automatic_managed": schema.BoolAttribute{
+				Description: "Whether to let the system automatically manage page file size. When true, initial_size_mb and maximum_size_mb are ignored.",
+				Optional:    true,
+			},
+		},
+	}
+}
+
+func (AzurePageFileModel) GetAttributes() map[string]schema.Attribute {
+	return AzurePageFileModel{}.GetSchema().Attributes
+}
+
 type AzureComputeGallerySettings struct {
 	ReplicaRatio   types.Int64 `tfsdk:"replica_ratio"`
 	ReplicaMaximum types.Int64 `tfsdk:"replica_maximum"`
@@ -1319,6 +1372,7 @@ func (mc *AzureMachineConfigModel) RefreshProperties(ctx context.Context, diagno
 
 	//Refresh custom properties
 	customProperties := provScheme.GetCustomProperties()
+	var pageFileModel AzurePageFileModel
 	isLicenseTypeSet := false
 	isDesSet := false
 	isUseSharedImageGallerySet := false
@@ -1410,6 +1464,24 @@ func (mc *AzureMachineConfigModel) RefreshProperties(ctx context.Context, diagno
 					mc.SecondaryVmSizes = util.TypedArrayToObjectList[SecondaryVmSizeModel](ctx, diagnostics, secondaryVmSizes)
 				}
 			}
+		case "PageFileInitialSizeMB":
+			if pageFileModel.InitialSizeMB.IsNull() {
+				initialSize, _ := strconv.ParseInt(stringPair.GetValue(), 10, 64)
+				pageFileModel.InitialSizeMB = types.Int64Value(initialSize)
+			}
+		case "PageFileMaximumSizeMB":
+			if pageFileModel.MaximumSizeMB.IsNull() {
+				maxSize, _ := strconv.ParseInt(stringPair.GetValue(), 10, 64)
+				pageFileModel.MaximumSizeMB = types.Int64Value(maxSize)
+			}
+		case "PageFileLocation":
+			if pageFileModel.Location.IsNull() {
+				pageFileModel.Location = types.StringValue(stringPair.GetValue())
+			}
+		case "PageFileAutomaticManaged":
+			if pageFileModel.AutomaticManaged.IsNull() {
+				pageFileModel.AutomaticManaged = types.BoolValue(stringPair.GetValue() == "true")
+			}
 		default:
 		}
 	}
@@ -1438,6 +1510,7 @@ func (mc *AzureMachineConfigModel) RefreshProperties(ctx context.Context, diagno
 			diagnostics.AddWarning("Error when creating null AzureComputeGallerySettings", err.Error())
 		}
 	}
+	mc.PageFile = util.TypedObjectToObjectValue(ctx, diagnostics, pageFileModel)
 }
 
 func (mc *AwsMachineConfigModel) RefreshProperties(ctx context.Context, diagnostics *diag.Diagnostics, catalog citrixorchestration.MachineCatalogDetailResponseModel) {

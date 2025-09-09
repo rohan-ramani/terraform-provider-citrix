@@ -1930,6 +1930,26 @@ func parseCustomPropertiesToClientModel(ctx context.Context, diagnostics *diag.D
 			util.AppendNameValueStringPair(res, "ResourceGroups", azureMachineConfigModel.VdaResourceGroup.ValueString())
 		}
 
+		if !azureMachineConfigModel.PageFile.IsNull() {
+			pageFileModel := util.ObjectValueToTypedObject[AzurePageFileModel](ctx, diagnostics, azureMachineConfigModel.PageFile)
+			if !pageFileModel.InitialSizeMB.IsNull() {
+				util.AppendNameValueStringPair(res, util.AzurePageFileInitialSizeMB, strconv.FormatInt(pageFileModel.InitialSizeMB.ValueInt64(), 10))
+			}
+			if !pageFileModel.MaximumSizeMB.IsNull() {
+				util.AppendNameValueStringPair(res, util.AzurePageFileMaximumSizeMB, strconv.FormatInt(pageFileModel.MaximumSizeMB.ValueInt64(), 10))
+			}
+			if !pageFileModel.Location.IsNull() {
+				util.AppendNameValueStringPair(res, util.AzurePageFileLocation, pageFileModel.Location.ValueString())
+			}
+			if !pageFileModel.AutomaticManaged.IsNull() {
+				if pageFileModel.AutomaticManaged.ValueBool() {
+					util.AppendNameValueStringPair(res, util.AzurePageFileAutomaticManaged, "true")
+				} else {
+					util.AppendNameValueStringPair(res, util.AzurePageFileAutomaticManaged, "false")
+				}
+			}
+		}
+
 		licenseType := azureMachineConfigModel.LicenseType.ValueString()
 		util.AppendNameValueStringPair(res, "LicenseType", licenseType)
 	case citrixorchestration.HYPERVISORCONNECTIONTYPE_AWS:

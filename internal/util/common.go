@@ -308,6 +308,12 @@ const MachineCatalogBackupVmConfigurationTypeRegular = "Regular"
 const MachineCatalogBackupVmConfigurationTypeSpot = "Spot"
 const MachineCatalogCustomPropertyBackupVmConfiguration = "BackupVmConfiguration"
 
+// Azure Page File Custom Properties
+const AzurePageFileInitialSizeMB = "PageFileInitialSizeMB"
+const AzurePageFileMaximumSizeMB = "PageFileMaximumSizeMB"
+const AzurePageFileLocation = "PageFileLocation"
+const AzurePageFileAutomaticManaged = "PageFileAutomaticManaged"
+
 // Hypervisor
 const AmazonWorkSpacesCoreRoleBasedAuthKeyAndSecret = "role_based_auth"
 
